@@ -74,6 +74,8 @@ def main():
     p.add_argument("--video-start", type=int, default=None,
                    help="seconds after the first Excel minute at which the FULL recording starts "
                         "(printed when linking the full video, e.g. 33 for 14_43); estimated if not given")
+    p.add_argument("--by-order", action="store_true",
+                   help="link the n-th tracked bottle to the n-th Excel row (when their minutes match)")
     args = p.parse_args()
     run = Path(args.run)
 
@@ -91,7 +93,13 @@ def main():
         estimate_start(bottles.time_s, truth_minutes, args.clip_start)
     our_minutes = (truth_minutes.min() + (bottles.time_s + args.clip_start + start) // 60).astype(int)
     print(f"Video estimated to start {start} s after {int(truth_minutes.min()) // 60}:{int(truth_minutes.min()) % 60:02d}")
-    pairs = align(list(bottles.colour), list(truth.colour_gt), list(our_minutes), list(truth_minutes))
+    if args.by_order:
+        n, m = len(bottles), len(truth)
+        ok = [i < m and abs(our_minutes[i] - truth_minutes[i]) <= 1 for i in range(n)]
+        pairs = [(i, i) if ok[i] else (i, None) for i in range(n)]
+        pairs += [(None, j) for j in range(m) if j >= n or not ok[j]]
+    else:
+        pairs = align(list(bottles.colour), list(truth.colour_gt), list(our_minutes), list(truth_minutes))
     rows = []
     for i, j in pairs:
         row = {}

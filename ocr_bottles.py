@@ -102,11 +102,13 @@ def main():
                     cache[path.name] = reader(image[int(0.35 * h):int(0.8 * h)])
                 texts += [t for t, conf in cache[path.name] if conf > 0.2]
                 crops_read += 1
-        year = vote([y for t in texts for y in find_years(t)])
-        tare = vote([v for t in texts for v in find_tares(t)])
+        years = [y for t in texts for y in find_years(t)]
+        tares = [v for t in texts for v in find_tares(t)]
+        year, tare = vote(years), vote(tares)
         rows.append({"global_id": gid, "excel_id": int(r.excel_id),
                      "year_gt": r.year, "year_ocr": year, "year_result": judge(r.year, year, "year"),
                      "tare_gt": r.tarra, "tare_ocr": tare, "tare_result": judge(r.tarra, tare, "tare"),
+                     "year_votes": years.count(year), "tare_votes": tares.count(tare),
                      "text": " | ".join(texts)[:300]})
         print(f"bottle {gid}: year {r.year} -> {year}, tare {r.tarra} -> {tare}", flush=True)
 
