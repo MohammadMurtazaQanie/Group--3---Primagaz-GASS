@@ -61,8 +61,8 @@ row, as long as their minutes agree (±1 min), and leaves out Excel rows recorde
 ```bash
 git clone https://github.com/MohammadMurtazaQanie/Group--3---Primagaz-GASS.git
 cd Group--3---Primagaz-GASS
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+bash setup_mac.sh            # makes .venv and installs requirements.txt
+source .venv/bin/activate
 ```
 
 We developed on Apple-silicon Macs: the scripts use `mps` when it's available and the CPU otherwise.
@@ -89,7 +89,17 @@ and `*.xlsx`. If there isn't, pass `--front/--back_left/--back_right/--excel`. S
 | Model | Path | In git? |
 |---|---|---|
 | Bottle detector | `runs/detect/station_v1/weights/best.pt` | yes |
-| OK/NOK classifier | `runs/classify/bottle_cls_v1/weights/best.pt` | **not yet**: see the "classifier weights" issue; until it's fixed, get the file from Mohammad or retrain (below) |
+| OK/NOK classifier | `runs/classify/bottle_cls_v2/weights/best.pt` | yes (rebuilt with `train_cls_set1.py`, see below) |
+
+The first classifier (`bottle_cls_v1`, WS5) was never committed and is lost (issue #9). `bottle_cls_v2`
+is rebuilt from the course image set (`ai_applications_set_1`, ok/nok crops + plant photos):
+
+```bash
+python train_cls_set1.py --images /path/to/classification   # the folder holding ai_applications_set_1/
+```
+
+It leaves out every 13_32 crop (test set), keeps all crops of one bottle in the same split, and saves
+`runs/classify/bottle_cls_v2/val_report.json`. `run_benchmark.py` uses v1 if it exists, else v2.
 
 ### 4. Run
 
@@ -109,7 +119,8 @@ The models were trained on 14_55 and 14_43, which are not used in the benchmark.
 - **Detector**: `extract_frames.py` takes frames from 14_55/14_43; we labelled them in CVAT (export in
   `task_*`), then `prepare_station_dataset.py` (14_55 = train/val, 14_43 = test) and `train_station.py`
   (fine-tunes the general detector `gas_bottles_e100`, 60 epochs).
-- **OK/NOK classifier**: first run steps 1-2 on 14_55 and 14_43 (into `runs/sync/full_<session>`), then
+- **OK/NOK classifier v2** (current): `train_cls_set1.py`, see "Models" above.
+- **OK/NOK classifier v1** (WS5, weights lost): first run steps 1-2 on 14_55 and 14_43 (into `runs/sync/full_<session>`), then
   `build_cls_dataset.py` (crops labelled with the Excel `classification`, plus the plant NOK photos;
   14_43 is held out as the test set), `train_cls.py`, `eval_cls.py`.
 - **General detector** (WS2, Wikimedia images): `prepare_dataset.py`, `train_bottles.py`, `eval_test.py`.
@@ -119,9 +130,11 @@ The models were trained on 14_55 and 14_43, which are not used in the benchmark.
 
 | Path | What |
 |---|---|
+| `setup_mac.sh` | one-time environment setup |
 | `run_benchmark.py`, `track_sync.py`, `link_labels.py`, `ocr_bottles.py`, `push_fill.py`, `make_demo.py` | current pipeline |
 | `extract_frames.py`, `prepare_station_dataset.py`, `train_station.py` | station detector |
-| `build_cls_dataset.py`, `train_cls.py`, `eval_cls.py` | OK/NOK classifier |
+| `train_cls_set1.py` | OK/NOK classifier v2 (current) |
+| `build_cls_dataset.py`, `train_cls.py`, `eval_cls.py` | OK/NOK classifier v1 (WS5) |
 | `prepare_dataset.py`, `train_bottles.py`, `eval_test.py`, `dataset/`, `bottle_images/` | WS2 general detector (Wikimedia Commons images, credits in `bottle_images/SOURCES.md`) |
 | `track_bottles.py`, `track_multivideo.py`, `detect.py`, `track.py` | early experiments (WS2/WS4), no longer used |
 | `results_notes.md`, `report_figures/` | WS2 experiment log |

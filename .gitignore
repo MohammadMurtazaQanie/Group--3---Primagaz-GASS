@@ -25,3 +25,4 @@ runs/detect/bottle_track/
 1[0-9]_[0-9][0-9]/
 gettyimages-*.mp4
 bottle_video.mp4
+cls_dataset_v2/

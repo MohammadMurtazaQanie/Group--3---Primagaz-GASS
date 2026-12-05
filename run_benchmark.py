@@ -29,7 +29,10 @@ from pathlib import Path
 
 folder = Path(__file__).resolve().parent
 DETECTOR = folder / "runs/detect/station_v1/weights/best.pt"
-CLASSIFIER = folder / "runs/classify/bottle_cls_v1/weights/best.pt"
+# bottle_cls_v1 if you have it, else the rebuilt bottle_cls_v2 (train_cls_set1.py)
+CLASSIFIER = next((c for c in (folder / "runs/classify/bottle_cls_v1/weights/best.pt",
+                               folder / "runs/classify/bottle_cls_v2/weights/best.pt") if c.exists()),
+                  folder / "runs/classify/bottle_cls_v2/weights/best.pt")
 
 # Frozen settings (same as the WS8 run on 13_44, commit 37d8838)
 STRIDE = 3          # look at every 3rd frame
@@ -120,6 +123,7 @@ def main():
 
 - Bottles presented (Excel rows inside the video): {m['bottles_presented']}; Excel rows outside the video: {m['excel_rows_left_out']}; presented but not tracked: {m['not_tracked']}
 - Operator pushes {m['operator_pushes']}, AI pushes {m['ai_pushes']} ({reasons})
+- Classifier: {Path(args.classifier).parent.parent.name}
 - Settings: stride {STRIDE}, conf {CONF}, OCR every {OCR_EVERY}, NOK threshold {NOK_THRESHOLD}, expired < {EXPIRED_BEFORE}, min tare votes {MIN_TARE_VOTES}
 """
     (run / "metrics.md").write_text(table)

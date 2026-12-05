@@ -1,4 +1,4 @@
-# Python 3.10-3.12. Install with: pip install -r requirements.txt
+# Python 3.10-3.12 (rapidocr_onnxruntime has no Python 3.13 build). Install with: bash setup_mac.sh
 ultralytics>=8.3        # YOLO11 detector + classifier, ByteTrack (pulls in torch, torchvision, opencv-python)
 rapidocr_onnxruntime>=1.3
 pandas>=2.0

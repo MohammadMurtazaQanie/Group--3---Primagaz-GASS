@@ -1,0 +1,11 @@
+{
+  "val_images": 213,
+  "nok_caught": "23/33",
+  "ok_pushed": "0/180",
+  "nok_recall": 0.697,
+  "nok_precision": 1.0,
+  "excluded_sessions": [
+    "13_32"
+  ],
+  "images_left_out": 40
+}
