@@ -19,3 +19,9 @@ runs/sync/
 cls_dataset/
 runs/classify/
 runs/detect/bottle_track/
+
+# Recording sessions downloaded from AWS (NDA data, never commit)
+13_32/
+1[0-9]_[0-9][0-9]/
+gettyimages-*.mp4
+bottle_video.mp4

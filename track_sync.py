@@ -1,5 +1,6 @@
 import argparse
 import csv
+import json
 import shutil
 from pathlib import Path
 
@@ -166,6 +167,24 @@ def main():
     seen3 = sum(len(b["cams"]) == 3 for b in bottles)
     print(f"Bottles: {len(bottles)} (seen by all 3 cameras: {seen3})")
     print(f"Table: {out / 'bottles.csv'}")
+
+    # Save every kept box with its global id, so make_demo.py can render a result movie later
+    # without tracking again.
+    with open(out / "tracks.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["camera", "frame", "global_id", "x1", "y1", "x2", "y2", "conf"])
+        for cam in CAMERAS:
+            for tid, rows in all_tracks[cam].items():
+                gid = global_of.get((cam, tid))
+                if gid is None:
+                    continue
+                for frame, x1, y1, x2, y2, c in rows:
+                    w.writerow([cam, frame, gid, round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1),
+                                round(c, 3)])
+    (out / "run_info.json").write_text(json.dumps({
+        "videos": {cam: str(Path(v).resolve()) for cam, v in videos.items()},
+        "fps": fps, "stride": args.stride, "conf": args.conf, "model": str(args.model),
+        "offsets_frames": offsets}, indent=2))
 
     if args.no_video:
         return
