@@ -21,28 +21,33 @@ using the three benchmark metrics from the course:
 |---|---|---|---|---|---|
 | 13_44 | development (seen) | 0 / 150 (0 %) | 0.446 (recall 7/7, precision 7/94) | 15 g ¹ | WS8 |
 | 13_32, frozen code | **test (unseen)** | 8 / 112 (7.1 %) | 0.435 (recall 8/11, precision 8/85) | 3469 g | final report |
-| 13_32, sync bug fixed ² | test | 0 / 120 (0 %) | 0.331 (recall 6/11, precision 6/82) | 1142 g ³ | final report |
-| *push every bottle* | reference | 0 % | 0.33 (13_44), 0.50 (13_32) | n/a | |
+| 13_32, bugs fixed ² | test | 0 / 120 (0 %) | 0.331 (recall 6/11, precision 6/82) | 1142 g ³ (38 filled bottles) | final report |
+| *push every bottle* | reference | 0 % | 0.33 (13_44), 0.502 (13_32) | n/a | |
 
 ¹ The WS8 RMSDEV was over every bottle with a trusted tare. After the WS9 feedback, `push_fill.py` now
 computes it over the bottles the AI fills, and still prints the old number for comparison.
 
-² The first 13_32 run used the frozen 13_44 code. Its camera sync broke (only 81 of 152 bottles were
-seen by all three cameras), so we fixed the offset search in `track_sync.py`, cleared stale crops
-between runs, linked to the Excel by colour order instead of by position and filtered 10.5/12.5 sticker
-reads. Those fixes were made while looking at 13_32, so this row is optimistic; the frozen row is the
-blind result. Both runs used classifier v1 and the same thresholds.
+² 13_32 is the test set and no setting or threshold was changed for it. The first 13_32 run (frozen
+13_44 code) exposed three bugs, fixed before the final run in commit 0fd64c4: the camera offset was one
+bottle off (152 bottles instead of 117, only 81 seen by all three cameras), a re-run kept the crops of
+the previous run, and linking by order shifted after one extra bottle. Because these bugs were found on
+13_32, the second row is optimistic and the frozen row is the blind result. The sticker filter for
+10.5 / 12.5 kg (issue #6) was checked on 13_44, 14_43 and 14_55 only. Both runs used classifier v1.
 
-³ From bottle 73 on, the Excel link is one row off (issue #8): before that, 34 of 38 tares we read
-match the Excel; after it 1 of 22 do, and 26 of 27 match the row before. Most of this RMSDEV is that
-scoring error, not the OCR.
+On 13_32 we track 117 of the 120 bottles (116 seen by all three cameras). 5 Excel rows have no tracked
+bottle; they count as pushed. 5 of the 11 operator pushes have a readable, valid year and tare and look
+fine, so our rules do not push them: that is why F3 is below the "push every bottle" reference.
+
+³ From bottle 73 on, the Excel link is still one row off (issue #8): before that, 34 of 38 tares we
+read match the Excel; after it 1 of 22 do, and 26 of 27 match the row before. Most of this RMSDEV is
+that scoring error, not the OCR.
 
 ## How it works
 
 ```
 3 videos ──► detect + track per camera ──► synchronise cameras ──► one global ID per bottle
-             (YOLO11n station_v1,            (median offset of          │
-              ByteTrack, every 3rd frame)     passing times)            ├─► OK/NOK classifier (YOLO11n-cls)
+             (YOLO11n station_v1,            (offset with the most      │
+              ByteTrack, every 3rd frame)     matching passings)        ├─► OK/NOK classifier (YOLO11n-cls)
                                                                         ├─► OCR year + tare (RapidOCR,
                                                                         │   regex, vote over ~25 crops × 3 cams)
                                                                         ▼
@@ -59,9 +64,10 @@ scoring error, not the OCR.
 | 5. Result movie | `make_demo.py` | `result_demo.mp4` |
 | All of the above | **`run_benchmark.py`** | + `metrics.md` |
 
-Linking (step 2) is only needed for evaluation. It aligns the tracked bottles with the Excel rows on
-their colour order (cyan/black), ignoring the Excel clock, which jumps in some sessions. A missed or
-doubled bottle can still shift the rest by one row (issue #8), so check the tares of linked pairs.
+Linking (step 2) is only needed for evaluation. It aligns the sequence of bottle colours (black / cyan)
+with the Excel rows, so a missed or extra bottle usually does not shift every later pair. It ignores the
+Excel clock, which jumps in some sessions. Every Excel row counts as presented. A long run of
+same-coloured bottles can still shift the rest by one row (issue #8), so check the tares of linked pairs.
 
 ## Reproduce the results
 
@@ -160,8 +166,10 @@ The biggest are:
   better than pushing every bottle.
 - **Heavy bottles (14-17 kg)** have their tare read far less often than 10-11 kg bottles.
 - **Net-weight stickers** ("10.5 kg", "12.5 kg") can still be read as a tare.
-- **Evaluation linking depends on order.** A missed or doubled bottle shifts every later pair (the WS8
-  "off-by-four" bug).
+- **Operator pushes we cannot explain.** On 13_32, 5 of the 11 operator pushes have a valid year and
+  tare and look fine on video. Question for Primagaz.
+- **Evaluation linking** now uses the colour sequence, but a long run of black bottles can still hide
+  a one-bottle shift (end of 13_32).
 
 ## Data and licences
 
