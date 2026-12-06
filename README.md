@@ -7,11 +7,11 @@ bottle whether it may be **filled** or must be **pushed** off the line: it is da
 re-certification year has expired, or its tare (empty weight) can't be read. The filling machine needs the
 tare to know how much gas to add, so a wrong tare means a wrong fill.
 
-This repository replaces that decision with a vision pipeline and measures it against the operator,
-using the three benchmark metrics from the course:
+This repo tries to make that decision with cameras instead, and scores it against the operator with the
+three benchmark metrics from the course:
 
 1. **Dangerous overfills**: bottles the AI fills while its tare is ≥ 0.5 kg above the true tare
-   (% of all bottles presented). Lower is better, and this metric matters most.
+   (% of all bottles presented). This is the one that really matters: lower is better.
 2. **Push F3**: F-beta (β = 3) of the push decision against the operator. Push is the positive class.
 3. **RMSDEV tare** (g): root-mean-square error of the AI tare on the bottles the AI fills.
 
@@ -28,7 +28,7 @@ using the three benchmark metrics from the course:
 computes it over the bottles the AI fills, and still prints the old number for comparison.
 
 ² 13_32 is the test set and no setting or threshold was changed for it. The first 13_32 run (frozen
-13_44 code) exposed three bugs, fixed before the final run in commit 0fd64c4: the camera offset was one
+13_44 code) exposed three bugs, fixed before the final run in commit 0fd64c4 (issues #12, #13): the camera offset was one
 bottle off (152 bottles instead of 117, only 81 seen by all three cameras), a re-run kept the crops of
 the previous run, and linking by order shifted after one extra bottle. Because these bugs were found on
 13_32, the second row is optimistic and the frozen row is the blind result. The sticker filter for
@@ -80,62 +80,77 @@ bash setup_mac.sh            # makes .venv and installs requirements.txt
 source .venv/bin/activate
 ```
 
-We developed on Apple-silicon Macs: the scripts use `mps` when it's available and the CPU otherwise.
-A whole session (~3 × 9 min of video) takes about 15-25 min on an M1/M2.
+You need Python 3.10–3.12: `rapidocr_onnxruntime` has no build for 3.13 yet. `setup_mac.sh` looks for
+one and installs 3.12 with Homebrew if it can't find it. On Linux or Windows, make a 3.12 venv yourself
+and run `pip install -r requirements.txt`.
+
+We worked on Apple-silicon Macs. The scripts use the GPU (`mps`) when there is one, otherwise the CPU.
+One session (three videos of about 11 min) takes roughly 20 min on an M1/M2, plus 4 min for the movie.
 
 ### 2. Data (not in git: NDA)
 
-Download a session from the course AWS bucket and put it in a folder named after the session:
+Download a session from the course AWS bucket and put it in a folder named after the session, next to
+the scripts. For the test video that looks like this:
 
 ```
 13_32/
-  13_32_front_cropped.mp4
-  13_32_back_left_cropped.mp4
-  13_32_back_right_cropped.mp4
-  13_32_ground_truth_ai_app.xlsx
+  13_32_test_front_cropped.mp4
+  13_32_test_back_left_cropped.mp4
+  13_32_test_back_right_cropped.mp4
+  13_32_test_ground_truth_ai_applications.xlsx
 ```
 
 Other file names are fine if there is exactly one `*front*.mp4`, `*back_left*.mp4`, `*back_right*.mp4`
-and `*.xlsx`. If there isn't, pass `--front/--back_left/--back_right/--excel`. Session folders are in
-`.gitignore`.
+and `*.xlsx`. If not, pass `--front/--back_left/--back_right/--excel`, or `--data-dir` if
+the folder is somewhere else. Session folders are in `.gitignore`, so they can't end up on GitHub.
 
 ### 3. Models
 
 | Model | Path | In git? |
 |---|---|---|
 | Bottle detector | `runs/detect/station_v1/weights/best.pt` | yes |
-| OK/NOK classifier | `runs/classify/bottle_cls_v2/weights/best.pt` | yes (rebuilt with `train_cls_set1.py`, see below). The 13_32 numbers above were made with v1, which only exists on one laptop |
+| OK/NOK classifier v2 | `runs/classify/bottle_cls_v2/weights/best.pt` | yes |
+| OK/NOK classifier v1 | `runs/classify/bottle_cls_v1/weights/best.pt` | see below |
 
-The first classifier (`bottle_cls_v1`, WS5) was never committed and is lost (issue #9). `bottle_cls_v2`
-is rebuilt from the course image set (`ai_applications_set_1`, ok/nok crops + plant photos):
+The 13_32 numbers above were made with `bottle_cls_v1` (WS5). Its weights were git-ignored, so for a
+while they only lived on one laptop (issue #9). To make sure anyone can run the pipeline we also rebuilt
+the classifier as `bottle_cls_v2` from the course image set (`ai_applications_set_1`, ok/nok crops +
+plant photos):
 
 ```bash
 python train_cls_set1.py --images /path/to/classification   # the folder holding ai_applications_set_1/
 ```
 
-It leaves out every 13_32 crop (test set), keeps all crops of one bottle in the same split, and saves
-`runs/classify/bottle_cls_v2/val_report.json`. `run_benchmark.py` uses v1 if it exists, else v2.
+It leaves out every 13_32 crop (test set), keeps all crops of one bottle in the same split, and writes
+`runs/classify/bottle_cls_v2/val_report.json`. On its validation bottles it catches 23 of 33 NOK
+crops and pushes none of the 180 good ones. `run_benchmark.py` uses v1 if it's there, else v2, and
+`metrics.md` says which one it used. With v2 your 13_32 numbers can differ a little from ours.
 
 ### 4. Run
 
 ```bash
 python run_benchmark.py --session 13_32 --demo                  # metrics + full result movie
-python run_benchmark.py --session 13_44                         # reproduces the WS8 numbers
+python run_benchmark.py --session 13_44                         # re-runs the dev video
 python run_benchmark.py --session 13_32 --demo --demo-start 120 --demo-duration 90   # short clip
 ```
 
 Steps whose output already exists are skipped, so a second run only recomputes the metrics (add
 `--force` to redo everything). The run prints and saves `runs/sync/13_32/metrics.md`.
 
+13_44 won't give exactly the WS8 numbers anymore: the camera sync and the Excel linking changed since
+then (see the footnotes above). The WS8 run is commit 37d8838 if you want to check it out.
+
 ## Retraining the models
 
-The models were trained on 14_55 and 14_43, which are not used in the benchmark.
+None of the models ever saw 13_32. The detector and classifier v1 were trained on 14_55 and 14_43;
+classifier v2 on the course image set (mostly 14_55, plus 14_43, 14_32, a few 13_44 crops and the
+plant photos, with the 13_32 crops removed).
 
 - **Detector**: `extract_frames.py` takes frames from 14_55/14_43; we labelled them in CVAT (export in
   `task_*`), then `prepare_station_dataset.py` (14_55 = train/val, 14_43 = test) and `train_station.py`
   (fine-tunes the general detector `gas_bottles_e100`, 60 epochs).
 - **OK/NOK classifier v2** (current): `train_cls_set1.py`, see "Models" above.
-- **OK/NOK classifier v1** (WS5, weights lost): first run steps 1-2 on 14_55 and 14_43 (into `runs/sync/full_<session>`), then
+- **OK/NOK classifier v1** (WS5): first run steps 1-2 on 14_55 and 14_43 (into `runs/sync/full_<session>`), then
   `build_cls_dataset.py` (crops labelled with the Excel `classification`, plus the plant NOK photos;
   14_43 is held out as the test set), `train_cls.py`, `eval_cls.py`.
 - **General detector** (WS2, Wikimedia images): `prepare_dataset.py`, `train_bottles.py`, `eval_test.py`.
@@ -161,15 +176,16 @@ All open problems are GitHub issues:
 [closed issues](https://github.com/MohammadMurtazaQanie/Group--3---Primagaz-GASS/issues?q=is%3Aissue+is%3Aclosed).
 The biggest are:
 
-- **Too many pushes.** The year is not read on ~30 % of bottles, and every unread year becomes a push.
-  On 13_44, 60 of the 94 AI pushes were "year not read". The system is safe (0 overfills) but only a bit
-  better than pushing every bottle.
-- **Heavy bottles (14-17 kg)** have their tare read far less often than 10-11 kg bottles.
-- **Net-weight stickers** ("10.5 kg", "12.5 kg") can still be read as a tare.
-- **Operator pushes we cannot explain.** On 13_32, 5 of the 11 operator pushes have a valid year and
+- **Too many pushes** (#4, #7). Every unread year becomes a push. On 13_32 that's 51 of our 82
+  pushes, and 21 more are a tare we don't trust. The system is safe (no dangerous fills after the sync
+  fix) but on 13_32 it scores below simply pushing every bottle (F3 0.33 vs 0.50).
+- **Heavy bottles (14-17 kg)** have their tare read far less often than 10-11 kg bottles (#5).
+- **Net-weight stickers** ("10.5 kg", "12.5 kg") can still be read as a tare (#6). There's a filter now,
+  but it's a rule of thumb.
+- **Operator pushes we can't explain** (#14). On 13_32, 5 of the 11 operator pushes have a valid year and
   tare and look fine on video. Question for Primagaz.
-- **Evaluation linking** now uses the colour sequence, but a long run of black bottles can still hide
-  a one-bottle shift (end of 13_32).
+- **Evaluation linking** (#8) uses the colour sequence now, but a long run of black bottles can still
+  hide a one-bottle shift (end of 13_32).
 
 ## Data and licences
 

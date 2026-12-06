@@ -5,10 +5,10 @@
 Expects the session folder next to this script (or give --data-dir):
 
     13_32/
-        13_32_front_cropped.mp4        (any *front*.mp4)
-        13_32_back_left_cropped.mp4    (any *back_left*.mp4)
-        13_32_back_right_cropped.mp4   (any *back_right*.mp4)
-        13_32_ground_truth_ai_app.xlsx (the only .xlsx in the folder, or give --excel)
+        13_32_test_front_cropped.mp4       (any *front*.mp4)
+        13_32_test_back_left_cropped.mp4   (any *back_left*.mp4)
+        13_32_test_back_right_cropped.mp4  (any *back_right*.mp4)
+        13_32_test_ground_truth_ai_applications.xlsx  (the only .xlsx, or give --excel)
 
 Steps (each one is skipped when its output already exists, unless --force):
     1. track_sync.py   detect + track every camera, synchronise them -> bottles.csv, tracks.csv, crops
@@ -17,8 +17,8 @@ Steps (each one is skipped when its output already exists, unless --force):
     4. push_fill.py    OK/NOK classifier + rules -> push/fill + metrics -> push_fill.csv, metrics.json
     5. make_demo.py    result movie (only with --demo)                 -> result_demo.mp4
 
-All settings are the ones used for the 13_44 benchmark (WS8). They are fixed on purpose:
-13_32 is the test set and nothing may be tuned on it.
+The thresholds below are the ones from the 13_44 benchmark (WS8) and stay fixed on purpose:
+13_32 is the test set, so nothing gets tuned on it.
 """
 import argparse
 import json
@@ -34,7 +34,7 @@ CLASSIFIER = next((c for c in (folder / "runs/classify/bottle_cls_v1/weights/bes
                                folder / "runs/classify/bottle_cls_v2/weights/best.pt") if c.exists()),
                   folder / "runs/classify/bottle_cls_v2/weights/best.pt")
 
-# Frozen settings (same as the WS8 run on 13_44, commit 37d8838)
+# Fixed settings, same as the WS8 run on 13_44 (commit 37d8838)
 STRIDE = 3          # look at every 3rd frame
 CONF = 0.25         # detector confidence
 OCR_EVERY = 2       # OCR every 2nd saved crop per camera
