@@ -12,7 +12,7 @@ Expects the session folder next to this script (or give --data-dir):
 
 Steps (each one is skipped when its output already exists, unless --force):
     1. track_sync.py   detect + track every camera, synchronise them -> bottles.csv, tracks.csv, crops
-    2. link_labels.py  link tracked bottles to Excel rows (by order)  -> linked_labels.csv
+    2. link_labels.py  link tracked bottles to Excel rows (colour order)  -> linked_labels.csv
     3. ocr_bottles.py  RapidOCR on the crops, vote year and tare       -> ocr_results_rapid.csv
     4. push_fill.py    OK/NOK classifier + rules -> push/fill + metrics -> push_fill.csv, metrics.json
     5. make_demo.py    result movie (only with --demo)                 -> result_demo.mp4
@@ -95,7 +95,7 @@ def main():
                               "--back_right", back_right, "--model", args.detector, "--out", run,
                               "--conf", CONF, "--stride", STRIDE, "--ocr-crops", "--no-video"],
          run / "tracks.csv", args.force)
-    step("2/4 link to Excel", [py, "link_labels.py", "--run", run, "--excel", excel, "--by-order"],
+    step("2/4 link to Excel", [py, "link_labels.py", "--run", run, "--excel", excel, "--colour-only"],
          run / "linked_labels.csv", args.force)
     step("3/4 OCR", [py, "ocr_bottles.py", "--run", run, "--engine", "rapid", "--every", OCR_EVERY],
          run / "ocr_results_rapid.csv", args.force)

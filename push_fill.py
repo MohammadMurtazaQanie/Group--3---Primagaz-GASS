@@ -50,13 +50,6 @@ def main():
         ai[int(r.excel_id)] = (int(r.global_id), "push" if reason else "fill", reason, tare)
 
     excel = pd.read_excel(args.excel).dropna(subset=["id"])
-    seen = excel[excel.id.isin(list(ai))].Time
-    seen = seen[seen.dt.year > 2000]
-    valid = excel.Time.notna() & (excel.Time.dt.year > 2000)
-    in_video = ~valid | excel.Time.between(seen.min() - pd.Timedelta(seconds=60), seen.max() + pd.Timedelta(seconds=60))
-    if (~in_video).sum():
-        print(f"Excel rows outside the video, left out: {(~in_video).sum()} (ids {excel[~in_video].id.astype(int).tolist()})")
-    excel = excel[in_video]
     rows = []
     for _, e in excel.iterrows():
         gid, decision, reason, tare = ai.get(int(e.id), (None, "push", "not tracked", None))
@@ -99,7 +92,7 @@ def main():
 
     metrics = {
         "bottles_presented": int(len(out)),
-        "excel_rows_left_out": int((~in_video).sum()),
+        "excel_rows_left_out": 0,
         "not_tracked": int((out.reason == "not tracked").sum()),
         "operator_pushes": int(op.sum()), "ai_pushes": int(me.sum()),
         "ai_push_reasons": {k: int(v) for k, v in out[me].reason.value_counts().items()},

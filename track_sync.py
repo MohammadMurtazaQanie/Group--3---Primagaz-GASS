@@ -37,6 +37,25 @@ def track_camera(model_path, video, conf, device, stride=1, ocr_dir=None, cam=""
     return tracks, crops
 
 
+def best_offset(reference, frames, search, step, tolerance):
+    if not len(reference) or not len(frames):
+        return 0
+    candidates = list(range(-search, search + 1, max(step, 1)))
+    matches = [int((np.abs(reference[None, :] - (frames[:, None] - o)).min(axis=1) <= tolerance).sum())
+               for o in candidates]
+    best = max(matches)
+    runs, current = [], []
+    for o, m in zip(candidates, matches):
+        if m == best:
+            current.append(o)
+        elif current:
+            runs.append(current)
+            current = []
+    if current:
+        runs.append(current)
+    return int(round(np.mean(max(runs, key=len))))
+
+
 def passing_frame(rows, width):
     middle = width / 2
     best = min(rows, key=lambda r: abs((r[1] + r[3]) / 2 - middle))
@@ -69,6 +88,10 @@ def main():
     videos = {"front": args.front, "back_left": args.back_left, "back_right": args.back_right}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    for old in ["crops", "ocr_crops", "ocr_raw"]:
+        shutil.rmtree(out / old, ignore_errors=True)
+    for old in out.glob("ocr_texts_*.json"):
+        old.unlink()
 
     cap = cv2.VideoCapture(videos["front"])
     fps = cap.get(cv2.CAP_PROP_FPS)
@@ -101,8 +124,8 @@ def main():
     reference = np.array([f for f, _ in passings["front"]])
     offsets = {"front": 0}
     for cam in ["back_left", "back_right"]:
-        diffs = [f - reference[np.argmin(np.abs(reference - f))] for f, _ in passings[cam]]
-        offsets[cam] = int(np.median(diffs)) if diffs else 0
+        offsets[cam] = best_offset(reference, np.array([f for f, _ in passings[cam]]),
+                                   int(5 * fps), args.stride, args.window * fps / 2)
     print("Camera offsets vs front (frames):", offsets)
 
 

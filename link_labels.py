@@ -20,12 +20,12 @@ def excel_colour(value):
     return "cyan" if "cyan" in value else ("black" if "black" in value else "other")
 
 
-def align(ours, theirs, our_min, their_min):
+def align(ours, theirs, our_min, their_min, use_time=True):
     match, mismatch, gap, forbidden = 2, -3, -2, -1e6
     n, m = len(ours), len(theirs)
 
     def pair_score(i, j):
-        if abs(our_min[i] - their_min[j]) > 1:
+        if use_time and abs(our_min[i] - their_min[j]) > 1:
             return forbidden
         return match if ours[i] == theirs[j] else mismatch
 
@@ -74,6 +74,8 @@ def main():
     p.add_argument("--video-start", type=int, default=None,
                    help="seconds after the first Excel minute at which the FULL recording starts "
                         "(printed when linking the full video, e.g. 33 for 14_43); estimated if not given")
+    p.add_argument("--colour-only", action="store_true",
+                   help="align on colour order only, ignore the Excel clock (it jumps in some sessions)")
     p.add_argument("--by-order", action="store_true",
                    help="link the n-th tracked bottle to the n-th Excel row (when their minutes match)")
     args = p.parse_args()
@@ -95,11 +97,13 @@ def main():
     print(f"Video estimated to start {start} s after {int(truth_minutes.min()) // 60}:{int(truth_minutes.min()) % 60:02d}")
     if args.by_order:
         n, m = len(bottles), len(truth)
-        ok = [i < m and abs(our_minutes[i] - truth_minutes[i]) <= 1 for i in range(n)]
-        pairs = [(i, i) if ok[i] else (i, None) for i in range(n)]
-        pairs += [(None, j) for j in range(m) if j >= n or not ok[j]]
+        pairs = [(i, i if i < m else None) for i in range(n)] + [(None, j) for j in range(n, m)]
+        off = sum(abs(our_minutes[i] - truth_minutes[i]) > 1 for i in range(min(n, m)))
+        if off:
+            print(f"Warning: {off} linked bottles are more than a minute away from their Excel time")
     else:
-        pairs = align(list(bottles.colour), list(truth.colour_gt), list(our_minutes), list(truth_minutes))
+        pairs = align(list(bottles.colour), list(truth.colour_gt), list(our_minutes), list(truth_minutes),
+                      use_time=not args.colour_only)
     rows = []
     for i, j in pairs:
         row = {}

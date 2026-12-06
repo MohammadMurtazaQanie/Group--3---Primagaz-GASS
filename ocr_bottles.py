@@ -31,6 +31,8 @@ def find_tares(text):
             value = float(f"{a}.{b}")
             if 9 <= value <= 20:
                 found.append(value)
+    if not re.search(r"TAR|KG.?\s*-?\s*20\d", text):
+        found = [v for v in found if v not in (10.5, 12.5)]
     return found
 
 
