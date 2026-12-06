@@ -20,21 +20,28 @@ using the three benchmark metrics from the course:
 | Session | Role | Dangerous overfills | Push F3 | RMSDEV tare | Report |
 |---|---|---|---|---|---|
 | 13_44 | development (seen) | 0 / 150 (0 %) | 0.446 (recall 7/7, precision 7/94) | 15 g ¹ | WS8 |
-| 13_32 | **test (unseen)** | see `runs/sync/13_32/metrics.md` | | | final report |
-| *push every bottle* | reference | 0 % | 0.33 (13_44) | n/a | |
+| 13_32 | **test (unseen)** | 0 / 120 (0 %) | 0.331 (recall 6/11, precision 6/82) | 1142 g (38 filled bottles) | final report |
+| *push every bottle* | reference | 0 % | 0.33 (13_44), 0.502 (13_32) | n/a | |
 
 ¹ The WS8 RMSDEV was over every bottle with a trusted tare. After the WS9 feedback, `push_fill.py` now
 computes it over the bottles the AI fills, and still prints the old number for comparison.
 
 13_32 is the test set: every setting in `run_benchmark.py` is frozen at its 13_44 value, and nothing
-was tuned on 13_32.
+was tuned on 13_32. The first 13_32 run exposed three bugs, which were fixed before the final run
+(commit 0fd64c4): the camera offset was one bottle off (152 bottles instead of 117), a re-run kept the
+crops of the previous run, and linking by order shifted after one extra bottle. The sticker filter for
+10.5 / 12.5 kg (issue #6) was checked on 13_44, 14_43 and 14_55 only.
+
+On 13_32 we track 117 of the 120 bottles (116 seen by all three cameras). 5 Excel rows have no tracked
+bottle; they count as pushed. 5 of the 11 operator pushes have a readable, valid year and tare and look
+fine, so our rules do not push them: that is why F3 is below the "push every bottle" reference.
 
 ## How it works
 
 ```
 3 videos ──► detect + track per camera ──► synchronise cameras ──► one global ID per bottle
-             (YOLO11n station_v1,            (median offset of          │
-              ByteTrack, every 3rd frame)     passing times)            ├─► OK/NOK classifier (YOLO11n-cls)
+             (YOLO11n station_v1,            (offset with the most      │
+              ByteTrack, every 3rd frame)     matching passings)        ├─► OK/NOK classifier (YOLO11n-cls)
                                                                         ├─► OCR year + tare (RapidOCR,
                                                                         │   regex, vote over ~25 crops × 3 cams)
                                                                         ▼
@@ -45,14 +52,15 @@ was tuned on 13_32.
 | Step | Script | Output (in `runs/sync/<session>/`) |
 |---|---|---|
 | 1. Detect, track, sync | `track_sync.py` | `bottles.csv`, `tracks.csv`, `crops/`, `ocr_crops/` |
-| 2. Link to the Excel ground truth | `link_labels.py --by-order` | `linked_labels.csv` |
+| 2. Link to the Excel ground truth | `link_labels.py --colour-only` | `linked_labels.csv` |
 | 3. OCR year and tare | `ocr_bottles.py` | `ocr_results_rapid.csv` |
 | 4. Push/fill + metrics | `push_fill.py` | `push_fill.csv`, `metrics.json` |
 | 5. Result movie | `make_demo.py` | `result_demo.mp4` |
 | All of the above | **`run_benchmark.py`** | + `metrics.md` |
 
-Linking (step 2) is only needed for evaluation. It pairs the n-th tracked bottle with the n-th Excel
-row, as long as their minutes agree (±1 min), and leaves out Excel rows recorded after the video ends.
+Linking (step 2) is only needed for evaluation. It aligns the sequence of bottle colours (black / cyan)
+with the Excel rows, so a missed or extra bottle does not shift every later pair. It ignores the Excel
+clock, which jumps in some sessions. Every Excel row counts as presented.
 
 ## Reproduce the results
 
@@ -151,8 +159,10 @@ The biggest are:
   better than pushing every bottle.
 - **Heavy bottles (14-17 kg)** have their tare read far less often than 10-11 kg bottles.
 - **Net-weight stickers** ("10.5 kg", "12.5 kg") can still be read as a tare.
-- **Evaluation linking depends on order.** A missed or doubled bottle shifts every later pair (the WS8
-  "off-by-four" bug).
+- **Operator pushes we cannot explain.** On 13_32, 5 of the 11 operator pushes have a valid year and
+  tare and look fine on video. Question for Primagaz.
+- **Evaluation linking** now uses the colour sequence, but a long run of black bottles can still hide
+  a one-bottle shift (end of 13_32).
 
 ## Data and licences
 
