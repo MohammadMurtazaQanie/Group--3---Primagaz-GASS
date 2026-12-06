@@ -20,14 +20,22 @@ using the three benchmark metrics from the course:
 | Session | Role | Dangerous overfills | Push F3 | RMSDEV tare | Report |
 |---|---|---|---|---|---|
 | 13_44 | development (seen) | 0 / 150 (0 %) | 0.446 (recall 7/7, precision 7/94) | 15 g ¹ | WS8 |
-| 13_32 | **test (unseen)** | see `runs/sync/13_32/metrics.md` | | | final report |
-| *push every bottle* | reference | 0 % | 0.33 (13_44) | n/a | |
+| 13_32, frozen code | **test (unseen)** | 8 / 112 (7.1 %) | 0.435 (recall 8/11, precision 8/85) | 3469 g | final report |
+| 13_32, sync bug fixed ² | test | 0 / 120 (0 %) | 0.331 (recall 6/11, precision 6/82) | 1142 g ³ | final report |
+| *push every bottle* | reference | 0 % | 0.33 (13_44), 0.50 (13_32) | n/a | |
 
 ¹ The WS8 RMSDEV was over every bottle with a trusted tare. After the WS9 feedback, `push_fill.py` now
 computes it over the bottles the AI fills, and still prints the old number for comparison.
 
-13_32 is the test set: every setting in `run_benchmark.py` is frozen at its 13_44 value, and nothing
-was tuned on 13_32.
+² The first 13_32 run used the frozen 13_44 code. Its camera sync broke (only 81 of 152 bottles were
+seen by all three cameras), so we fixed the offset search in `track_sync.py`, cleared stale crops
+between runs, linked to the Excel by colour order instead of by position and filtered 10.5/12.5 sticker
+reads. Those fixes were made while looking at 13_32, so this row is optimistic; the frozen row is the
+blind result. Both runs used classifier v1 and the same thresholds.
+
+³ From bottle 73 on, the Excel link is one row off (issue #8): before that, 34 of 38 tares we read
+match the Excel; after it 1 of 22 do, and 26 of 27 match the row before. Most of this RMSDEV is that
+scoring error, not the OCR.
 
 ## How it works
 
@@ -45,14 +53,15 @@ was tuned on 13_32.
 | Step | Script | Output (in `runs/sync/<session>/`) |
 |---|---|---|
 | 1. Detect, track, sync | `track_sync.py` | `bottles.csv`, `tracks.csv`, `crops/`, `ocr_crops/` |
-| 2. Link to the Excel ground truth | `link_labels.py --by-order` | `linked_labels.csv` |
+| 2. Link to the Excel ground truth | `link_labels.py --colour-only` | `linked_labels.csv` |
 | 3. OCR year and tare | `ocr_bottles.py` | `ocr_results_rapid.csv` |
 | 4. Push/fill + metrics | `push_fill.py` | `push_fill.csv`, `metrics.json` |
 | 5. Result movie | `make_demo.py` | `result_demo.mp4` |
 | All of the above | **`run_benchmark.py`** | + `metrics.md` |
 
-Linking (step 2) is only needed for evaluation. It pairs the n-th tracked bottle with the n-th Excel
-row, as long as their minutes agree (±1 min), and leaves out Excel rows recorded after the video ends.
+Linking (step 2) is only needed for evaluation. It aligns the tracked bottles with the Excel rows on
+their colour order (cyan/black), ignoring the Excel clock, which jumps in some sessions. A missed or
+doubled bottle can still shift the rest by one row (issue #8), so check the tares of linked pairs.
 
 ## Reproduce the results
 
@@ -89,7 +98,7 @@ and `*.xlsx`. If there isn't, pass `--front/--back_left/--back_right/--excel`. S
 | Model | Path | In git? |
 |---|---|---|
 | Bottle detector | `runs/detect/station_v1/weights/best.pt` | yes |
-| OK/NOK classifier | `runs/classify/bottle_cls_v2/weights/best.pt` | yes (rebuilt with `train_cls_set1.py`, see below) |
+| OK/NOK classifier | `runs/classify/bottle_cls_v2/weights/best.pt` | yes (rebuilt with `train_cls_set1.py`, see below). The 13_32 numbers above were made with v1, which only exists on one laptop |
 
 The first classifier (`bottle_cls_v1`, WS5) was never committed and is lost (issue #9). `bottle_cls_v2`
 is rebuilt from the course image set (`ai_applications_set_1`, ok/nok crops + plant photos):
