@@ -109,13 +109,13 @@ the folder is somewhere else. Session folders are in `.gitignore`, so they can't
 | Model | Path | In git? |
 |---|---|---|
 | Bottle detector | `runs/detect/station_v1/weights/best.pt` | yes |
-| OK/NOK classifier v2 | `runs/classify/bottle_cls_v2/weights/best.pt` | yes |
-| OK/NOK classifier v1 | `runs/classify/bottle_cls_v1/weights/best.pt` | see below |
+| OK/NOK classifier v1 (used for all results above) | `runs/classify/bottle_cls_v1/weights/best.pt` | yes |
+| OK/NOK classifier v2 (rebuilt backup) | `runs/classify/bottle_cls_v2/weights/best.pt` | yes |
 
-The 13_32 numbers above were made with `bottle_cls_v1` (WS5). Its weights were git-ignored, so for a
-while they only lived on one laptop (issue #9). To make sure anyone can run the pipeline we also rebuilt
-the classifier as `bottle_cls_v2` from the course image set (`ai_applications_set_1`, ok/nok crops +
-plant photos):
+All numbers above were made with `bottle_cls_v1` (WS5). Its weights used to be git-ignored, so for a
+while they only lived on one laptop (issue #9); they're in the repo now. Before we got them back we
+rebuilt the classifier as `bottle_cls_v2` from the course image set (`ai_applications_set_1`, ok/nok
+crops + plant photos), and kept it as a documented backup:
 
 ```bash
 python train_cls_set1.py --images /path/to/classification   # the folder holding ai_applications_set_1/
@@ -123,8 +123,8 @@ python train_cls_set1.py --images /path/to/classification   # the folder holding
 
 It leaves out every 13_32 crop (test set), keeps all crops of one bottle in the same split, and writes
 `runs/classify/bottle_cls_v2/val_report.json`. On its validation bottles it catches 23 of 33 NOK
-crops and pushes none of the 180 good ones. `run_benchmark.py` uses v1 if it's there, else v2, and
-`metrics.md` says which one it used. With v2 your 13_32 numbers can differ a little from ours.
+crops and pushes none of the 180 good ones. `run_benchmark.py` uses v1 (so a fresh clone gives our
+numbers) and only falls back to v2 if v1 is missing; `metrics.md` says which one it used.
 
 ### 4. Run
 
