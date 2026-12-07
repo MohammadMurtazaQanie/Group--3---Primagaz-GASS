@@ -189,6 +189,8 @@ The biggest are:
 
 ## Data and licences
 
-The Primagaz videos, Excel files and plant photos are under NDA and are never committed. The stock
+The Primagaz videos, Excel files, plant photos and any frames taken from them are under NDA and are
+never committed. That includes the YOLO batch previews of the station detector
+(`runs/detect/station_v1*/*batch*.jpg`), which show real station footage; they're in `.gitignore`. The stock
 video used in WS2 (`gettyimages-*.mp4`, `bottle_video.mp4`) has no publishing licence and must not be
-used in a public demo.
+used in a public demo, so neither the video nor frames from it are in the repo.

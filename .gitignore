@@ -26,3 +26,7 @@ runs/detect/bottle_track/
 gettyimages-*.mp4
 bottle_video.mp4
 cls_dataset_v2/
+
+# Station frames (Primagaz NDA): YOLO batch previews show real station footage
+runs/detect/station_v1*/*batch*.jpg
+report_figures/bottle_track_frames_*.jpg
